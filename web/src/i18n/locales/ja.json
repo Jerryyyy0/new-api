@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Avg": "Avg",
+    "Output span": "Output span",
+    "After first response": "After first response",
+    "Full request": "Full request",
     "360": "360",
     "1000": "1000",
     "10000": "10000",

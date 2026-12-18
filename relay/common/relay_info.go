@@ -91,6 +91,7 @@ type RelayInfo struct {
 	TokenUnlimited    bool
 	StartTime         time.Time
 	FirstResponseTime time.Time
+	GenerationTimeMS  int64 `json:"-"`
 	isFirstResponse   bool
 	//SendLastReasoningResponse bool
 	IsStream               bool

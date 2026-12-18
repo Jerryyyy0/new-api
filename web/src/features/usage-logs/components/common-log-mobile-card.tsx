@@ -195,17 +195,19 @@ export function CommonLogMobileCard<TData>(props: {
                   isStream={log.is_stream}
                   isTask={other?.is_task === true}
                   isSyncTask={other?.task_sync === true}
-                  tokensPerSecond={
-                    log.use_time > 0 && log.completion_tokens > 0
-                      ? log.completion_tokens / log.use_time
-                      : null
-                  }
+                  completionTokens={log.completion_tokens}
+                  useTimeSec={log.use_time}
+                  totalMs={other?.use_time_ms}
+                  generationMs={other?.generation_time_ms}
+                  frtMs={other?.frt}
                   streamStatus={other?.stream_status}
                 />
               )}
               {props.cells.has('use_time') && (
                 <TimingMetricsCell
-                  useTimeSec={log.use_time}
+                  useTimeSec={
+                    other?.use_time_ms ? other.use_time_ms / 1000 : log.use_time
+                  }
                   completionTokens={log.completion_tokens}
                   frtMs={other?.frt}
                   isStream={log.is_stream}

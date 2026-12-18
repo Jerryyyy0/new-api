@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Avg": "均",
+    "Output span": "首个至末个有效输出事件",
+    "After first response": "首响应后估算",
+    "Full request": "整次请求平均速率",
     "360": "360",
     "1000": "1000",
     "10000": "10000",

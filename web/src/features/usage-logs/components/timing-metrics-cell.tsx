@@ -163,7 +163,11 @@ interface StreamTpsCellProps {
   isTask?: boolean
   /** The task request returned its result inline, so it is a synchronous call. */
   isSyncTask?: boolean
-  tokensPerSecond?: number | null
+  completionTokens: number
+  useTimeSec: number
+  frtMs?: number
+  totalMs?: number
+  generationMs?: number
   streamStatus?: LogOtherData['stream_status']
   className?: string
 }
@@ -172,10 +176,33 @@ export function StreamTpsCell(props: StreamTpsCellProps) {
   const { t } = useTranslation()
   const showStreamError =
     props.isStream && props.streamStatus && props.streamStatus.status !== 'ok'
-  const tpsLabel =
-    props.tokensPerSecond != null
-      ? `${Math.round(props.tokensPerSecond)} t/s`
-      : '—'
+  const total = props.totalMs ?? props.useTimeSec * 1000
+  const span = props.generationMs ?? 0
+  const first = props.frtMs ?? 0
+  const measured = props.isStream && span >= 100 && span <= total
+  const estimated =
+    props.isStream &&
+    !measured &&
+    props.totalMs != null &&
+    first > 0 &&
+    total - first >= 100
+  let duration = total
+  let prefix = `${t('Avg')} `
+  let hint = t('Full request')
+  if (measured) {
+    duration = span
+    prefix = ''
+    hint = t('Output span')
+  } else if (estimated) {
+    duration = total - first
+    prefix = '≈'
+    hint = t('After first response')
+  }
+  const rate = duration > 0 ? (props.completionTokens * 1000) / duration : 0
+  const available =
+    !props.isTask && !showStreamError && Number.isFinite(rate) && rate > 0
+  const speed = rate < 1 ? rate.toFixed(2) : Math.round(rate)
+  const tpsLabel = available ? `${prefix}${speed} t/s` : '—'
   let streamLabel = props.isStream ? t('Stream') : t('Non-stream')
   if (props.isTask) {
     streamLabel = props.isSyncTask ? t('Sync') : t('Async')
@@ -219,9 +246,11 @@ export function StreamTpsCell(props: StreamTpsCellProps) {
           </TooltipProvider>
         )}
       </span>
-      {(!props.compact ||
-        (props.isStream && props.tokensPerSecond != null)) && (
-        <span className='text-muted-foreground/60 px-0.5 tabular-nums'>
+      {(!props.compact || available) && (
+        <span
+          title={available ? hint : undefined}
+          className='text-muted-foreground/60 px-0.5 tabular-nums'
+        >
           {tpsLabel}
         </span>
       )}

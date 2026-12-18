@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -21,6 +22,7 @@ import (
 	"github.com/bytedance/gopkg/util/gopool"
 
 	"github.com/gin-gonic/gin"
+	"github.com/tidwall/gjson"
 )
 
 const (
@@ -284,6 +286,8 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 			wg.Done()
 		}()
 
+		var firstOutput time.Time
+		atomic.StoreInt64(&info.GenerationTimeMS, 0)
 		for scanner.Scan() {
 			// 检查是否需要停止
 			select {
@@ -309,6 +313,14 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 			if data != "[DONE]" {
 				info.SetFirstResponseTime()
 				info.ReceivedResponseCount++
+				if hasOutputDelta(data) {
+					now := time.Now()
+					if firstOutput.IsZero() {
+						firstOutput = now
+					} else {
+						atomic.StoreInt64(&info.GenerationTimeMS, now.Sub(firstOutput).Milliseconds())
+					}
+				}
 
 				select {
 				case dataChan <- data:
@@ -365,4 +377,28 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 	} else {
 		logger.LogError(c, common.LogText("stream ended: %s, received=%d", info.StreamStatus.Summary(), info.ReceivedResponseCount))
 	}
+}
+
+// Ignore role-only frames, usage, keepalives and terminal events.
+func hasOutputDelta(data string) bool {
+	event := gjson.Parse(data)
+	switch event.Get("type").String() {
+	case "response.output_text.delta", "response.reasoning_text.delta", "response.reasoning_summary_text.delta", "response.function_call_arguments.delta":
+		return event.Get("delta").String() != ""
+	case "content_block_delta":
+		delta := event.Get("delta")
+		return delta.Get("text").String() != "" || delta.Get("thinking").String() != "" || delta.Get("partial_json").String() != ""
+	}
+	for _, choice := range event.Get("choices").Array() {
+		delta := choice.Get("delta")
+		if delta.Get("content").String() != "" || delta.Get("reasoning_content").String() != "" || choice.Get("text").String() != "" {
+			return true
+		}
+		for _, tool := range delta.Get("tool_calls").Array() {
+			if tool.Get("function.arguments").String() != "" {
+				return true
+			}
+		}
+	}
+	return false
 }
