@@ -31,6 +31,19 @@ type EmailBindingData struct {
 	NotificationWarning bool   `json:"notification_warning"`
 }
 
+// ValidateRegistrationEmail keeps signup-only rules separate from email changes.
+func ValidateRegistrationEmail(email string) (string, error) {
+	email, err := ValidateAccountEmail(email)
+	if err != nil {
+		return "", err
+	}
+	local, domain, _ := strings.Cut(email, "@")
+	if common.RegistrationGmailAliasRestrictionEnabled && (domain == "gmail.com" || domain == "googlemail.com") && strings.Contains(local, "+") {
+		return "", ErrAccountEmailRestricted
+	}
+	return email, nil
+}
+
 // ValidateAccountEmail is shared with registration mail delivery so binding
 // cannot bypass the site's existing domain, alias and address-length rules.
 func ValidateAccountEmail(email string) (string, error) {

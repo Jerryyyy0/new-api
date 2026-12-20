@@ -244,6 +244,10 @@ func Register(c *gin.Context) {
 			common.ApiErrorT(c, "Email verification is enabled, please enter email address and verification code")
 			return
 		}
+		if _, err := service.ValidateRegistrationEmail(user.Email); err != nil {
+			writeSecurityOperationError(c, err)
+			return
+		}
 		if !common.VerifyCodeWithKey(user.Email, user.VerificationCode, common.EmailVerificationPurpose) {
 			common.ApiErrorT(c, "Verification code is incorrect or has expired")
 			return
@@ -283,6 +287,16 @@ func Register(c *gin.Context) {
 	if common.EmailVerificationEnabled {
 		cleanUser.Email = user.Email
 	}
+	complete := middleware.ReserveRegistration(c)
+	if complete == nil {
+		return
+	}
+	created := false
+	defer func() { complete(created) }()
+	if cleanUser.Email != "" && !common.ConsumeCodeWithKey(cleanUser.Email, user.VerificationCode, common.EmailVerificationPurpose) {
+		common.ApiErrorT(c, "Verification code is incorrect or has expired")
+		return
+	}
 	if err := cleanUser.Insert(inviterId); err != nil {
 		if errors.Is(err, model.ErrEmailAlreadyTaken) {
 			common.ApiErrorT(c, "Email address is already in use")
@@ -291,6 +305,8 @@ func Register(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+
+	created = true
 
 	// 获取插入后的用户ID
 	var insertedUser model.User

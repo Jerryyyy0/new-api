@@ -218,12 +218,15 @@ func GetHomePageContent(c *gin.Context) {
 }
 
 func SendEmailVerification(c *gin.Context) {
-	email, err := service.ValidateAccountEmail(c.Query("email"))
+	email, err := service.ValidateRegistrationEmail(c.Query("email"))
 	if err != nil {
 		writeSecurityOperationError(c, err)
 		return
 	}
 
+	if !middleware.AllowRegistrationEmail(c, email) {
+		return
+	}
 	if model.IsEmailAlreadyTaken(email) {
 		common.ApiErrorT(c, "Email address is already in use")
 		return
@@ -242,6 +245,7 @@ func SendEmailVerification(c *gin.Context) {
 		i18n.T(c, i18n.MsgEmailVerificationValidity, map[string]any{"Minutes": common.VerificationValidMinutes}))
 	err = common.SendEmail(subject, email, content)
 	if err != nil {
+		common.ConsumeCodeWithKey(email, code, common.EmailVerificationPurpose)
 		common.ApiError(c, err)
 		return
 	}

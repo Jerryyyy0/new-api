@@ -76,7 +76,17 @@ var TurnstileCheckEnabled = false
 var RegisterEnabled = true
 
 var EmailDomainRestrictionEnabled = false // 是否启用邮箱域名限制
-var EmailAliasRestrictionEnabled = false  // 是否启用邮箱别名限制
+var (
+	RegistrationRateLimit                    = 3
+	RegistrationRateLimitDuration            = 3600
+	EmailVerificationIPLimit                 = 3
+	EmailVerificationIPDuration              = 600
+	EmailVerificationAddressLimit            = 2
+	EmailVerificationAddressDuration         = 600
+	RegistrationGmailAliasRestrictionEnabled = true
+)
+
+var EmailAliasRestrictionEnabled = false // 是否启用邮箱别名限制
 var EmailDomainWhitelist = []string{
 	"gmail.com",
 	"163.com",
